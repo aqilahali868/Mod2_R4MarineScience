@@ -2,6 +2,7 @@
 title: "Workshop2_Advanced_Wrangling"
 format:
   html:
+    embed-resources: true
     theme: cosmo
     toc: true
     toc-location: left

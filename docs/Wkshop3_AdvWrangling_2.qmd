@@ -2,6 +2,7 @@
 title: "Wkshop3_AdvWrangling_2"
 format:
   html:
+    embed-resources: true
     theme: cosmo
     toc: true
     toc-location: left
@@ -334,6 +335,7 @@ ggplot(coral_data, aes(x = Year, y = Cover, color = Habitat, fill = Habitat)) +
   )
 
 ```
+
 # Finalized coral plot with contrasting colours adn SE ribbons (4 panels)
 
 ```{r}
@@ -449,5 +451,3 @@ ggsave("clean_coral_plot.png", width = 10, height = 7, dpi = 300)
 
 
 ```
-
-
