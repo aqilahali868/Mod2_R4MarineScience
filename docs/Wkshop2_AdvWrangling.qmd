@@ -22,9 +22,7 @@ Connect to github
 #usethis::use_github()
 ```
 
-Notes: 
-ggplot - geom_smooth method = "lm" linear model i.e. best fit line, "gam" generalized additive model i.e., flexible curve, 
-se = TRUE, confidence interval, = FALSE no confidence interval, formula = y \~ x, formula = y \~ poly(x, 2) quadratic model, formula = y \~ poly(x,3) cubic model
+Notes: ggplot - geom_smooth method = "lm" linear model i.e. best fit line, "gam" generalized additive model i.e., flexible curve, se = TRUE, confidence interval, = FALSE no confidence interval, formula = y \~ x, formula = y \~ poly(x, 2) quadratic model, formula = y \~ poly(x,3) cubic model
 
 Saving Images using ggsave
 
@@ -88,13 +86,14 @@ ggplot(table1, aes(year, cases)) +
 
 ```
 
-# Pivoting Data/ Cleaning 
+# Pivoting Data/ Cleaning
 
-1. Understand dataset: what each variable and observation means/ represents 
-2. Resolving common problems: A variable is spread across multiple columns\
-An observation is scattered across multiple rows i.e., pivot data / move it around
+1.  Understand dataset: what each variable and observation means/ represents
+2.  Resolving common problems: A variable is spread across multiple columns\
+    An observation is scattered across multiple rows i.e., pivot data / move it around
 
-## Lengthening Datasets 
+## Lengthening Datasets
+
 Function: tidyr:pivot_longer() which \>rows & \<columns
 
 ```{r}
@@ -108,6 +107,7 @@ billboard |> pivot_longer(cols = starts_with("wk"),  #columns begin with "name",
 ```
 
 ## Removing NAs
+
 NAs for values wherever blanks present (may not be actual unknowns) can be removed using function: values_drop_na = TRUE)
 
 ```{r}
@@ -119,8 +119,7 @@ billboard |> pivot_longer(cols = starts_with("wk"),
 #All NAs removed & fewer rows
 ```
 
-Additional Tidying
-Converting strings to numbers using function: mutate() and parse_number()
+Additional Tidying Converting strings to numbers using function: mutate() and parse_number()
 
 ```{r}
 
@@ -138,8 +137,9 @@ billboard_longer
 
 ```
 
-# Lengthening Datasets 
-Function: tidyr:pivoting_longer() which < columns & > rows
+# Lengthening Datasets
+
+Function: tidyr:pivoting_longer() which \< columns & \> rows
 
 ```{r}
 df <- tribble(
@@ -170,8 +170,9 @@ who2 |>
 
 ```
 
-# Widening Datasets 
-Function: tidyr:pivot_wider() which >columns & <rows
+# Widening Datasets
+
+Function: tidyr:pivot_wider() which \>columns & \<rows
 
 ```{r}
 cms_patient_experience #messy dataset: start 5 columns
@@ -220,7 +221,8 @@ df |>
 
 ```
 
-# Palmer Penguins 
+# Palmer Penguins
+
 Load penguins dataset e.g., penguins \<- read_csv (".../data/Pengu") penguins \<- read_csv(here::here("data/penguins.csv")
 
 ```{r}
@@ -236,7 +238,7 @@ head(penguins_long)
 ```
 
 ```{r}
-#PLotting  Morphometric distributions across penguin species
+#Plotting Morphometric distributions across penguin species
 
 penguins_long |> 
   drop_na(value) |> 
@@ -270,7 +272,8 @@ head(mass_matrix) #clear species body mass by island
 
 ```
 
-# Separating and Uniting Data Tables 
+# Separating and Uniting Data Tables
+
 Function: separate()
 
 ```{r}
@@ -287,7 +290,9 @@ table3 %>%
 #interprets integer as position to split at i.e., sep 2 = split column 2, 
 #1 = far-left, -1 = far-right or the string
 ```
+
 # Merging columns
+
 Using function unite() to merge multiple columns
 
 ```{r}
@@ -297,6 +302,7 @@ table5 %>%
 ```
 
 # Wrangling String Variations
+
 Function: tidyverse::stringr (text) - Formatting mismatches e.g., "Nelly Bay", "nelly_bay", "NELLY BAY" as same location
 
 ```{r}
@@ -324,7 +330,8 @@ print(clean_sites)
 
 ```
 
-# Wrangling Dates 
+# Wrangling Dates
+
 Function: tidyverse::lubridate (dates) - Formatting mismatches e.g., DD/MM/YYYY - use dmy() , YYYY-MM-DD - use ymd()
 
 ```{r}
@@ -358,7 +365,7 @@ print(sensor_clean) #changed dmy-time to ymd-time
 
 ```
 
-# Relational Data: 
+# Relational Data:
 
 ## Joining Tables using KEY column
 
@@ -382,8 +389,7 @@ site_metadata <- tibble(
 
 ```
 
-Workhorse: left_join() & right_join() 
-Function same way but in opposite directions, - L join keeps all row from left table(i.e. observations) and matches data from right table(i.e., site_metadata) wherever key matches , if missing = NA
+Workhorse: left_join() & right_join() Function same way but in opposite directions, - L join keeps all row from left table(i.e. observations) and matches data from right table(i.e., site_metadata) wherever key matches , if missing = NA
 
 ```{r}
 #Joining metadata to our observations
@@ -429,6 +435,7 @@ print(fixed_logger)
 ```
 
 # Replacing Missing Values
+
 Function: coalesce() inside mutate() - When NA means 0
 
 ```{r}
@@ -446,7 +453,8 @@ print(shark_fixed)
 #for 2 columns e.g. primary_sensor and backup_sensor, coalesce(primary_sensor, backup_sensor) will use primary reading & fill in gaps with backup reading)
 ```
 
-# Na Not a Number(NaN) 
+# Na Not a Number(NaN)
+
 i.e. mathematically impossible e.g. calculating Catch per unit effort (catch and effort both = 0)
 
 ```{r}
@@ -464,7 +472,9 @@ cpue_calc <- cpue_data |>
 print(cpue_calc) #can remove using drop_na() or isolate using is.nan()
 
 ```
-# Implicit Missing Values & Zero-data Framework 
+
+# Implicit Missing Values & Zero-data Framework
+
 Function: complete() e.g., knowing where a species was NOT found e i.e. presence/absence
 
 ```{r}
@@ -482,7 +492,8 @@ print(full_catch_matrix)
 
 ```
 
-# Nuclear Option 
+# Nuclear Option
+
 Drop_na() If NA = failed instrument reading
 
 ```{r}
@@ -499,10 +510,12 @@ print(clean_log)
 
 ```
 
-# Practical Exercise 
-Penguins, Pivots and Joining Data 
+# Practical Exercise
+
+Penguins, Pivots and Joining Data
 
 ## Exercise 1
+
 Cleaning Messy Metadata
 
 ```{r}
@@ -541,7 +554,8 @@ clean_metadata |>
 
 ```
 
-## Exercise 2 
+## Exercise 2
+
 The Relational Join Task: Create a new object called penguins_spatial. Use a left_join() to attach your clean_metadata to the main penguins dataset. Hint: Because the column containing the island names is called island in the penguins dataset, and island_name in your metadata, you will need to specify how they match using by = join_by(island == island_name).
 
 ```{r}
@@ -553,7 +567,8 @@ glimpse(penguins_spatial)
 
 ```
 
-## Exercise 3 
+## Exercise 3
+
 The Wide Summary Matrix A collaborator has asked for a clean, publication-ready table showing the maximum body mass recorded for each species, separated by island. Task: Starting with your penguins_spatial dataset: Drop any missing values in the body_mass_g column. Group by species and island. Summarise the data to find the maximum body mass (max()). Pivot the dataset wider so that the species form the rows, and the islands form the columns.
 
 ```{r}

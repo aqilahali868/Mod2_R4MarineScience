@@ -1,10 +1,20 @@
 ---
 title: "Wkshop3_AdvWrangling_2"
-format: html
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-location: left
+    toc-depth: 3
+    code-fold: true
+execute:
+  echo: true
+  warning: false
+  message: false
 editor: visual
 ---
 
-Plot Deconstruction 
+# Plot Deconstruction
 
 ```{r}
 # Load required packages for data wrangling and visualization
@@ -12,9 +22,6 @@ library(tidyverse)
 library(here)
 library(viridis)
 
-# ---------------------------------------------------------
-# Import and Wrangle Extracted Datasets
-# ---------------------------------------------------------
 # Read the raw digitized files, rename the default PlotDigitizer 
 # columns ('x' and ' y'), and add a Habitat identifier column.
 
@@ -45,10 +52,10 @@ cyclone_years <- c(1967, 1971, 1978, 1980, 1990)
 
 ```
 
+# Plot Reconstruction
+
 ```{r}
-# ---------------------------------------------------------
-# Part 4.2: Plot Reconstruction
-# ---------------------------------------------------------
+
 ggplot(coral_data, aes(x = Year, y = Cover, colour = Habitat)) +
   
   # FIX: Replace obscure x-axis arrows with clear vertical disturbance markers
@@ -79,13 +86,14 @@ ggplot(coral_data, aes(x = Year, y = Cover, colour = Habitat)) +
     plot.caption = element_text(hjust = 0, size = 10, colour = "grey30", margin = margin(t = 15))
   ) +
   
-  # LAYOUT STANDARD: Write a comprehensive, publication-grade figure caption
   labs(
     x = "Survey Year",
     y = "Coral Cover (%)",
     caption = "Figure 1. Multi-decadal trends in percentage coral cover across four shallow reef habitats.\nRed dashed vertical lines indicate years of major cyclonic disturbance (1967, 1971, 1978, 1980, 1990)\nknown to cause acute mechanical damage to coral assemblages. Original data digitized from Connell et al. (1997)."
   )
 ```
+
+# Cleaner coral plot with simulated SE ribbons and cyclone lines (4 panels)
 
 ```{r}
 
@@ -180,6 +188,9 @@ ggplot(coral_data, aes(x = Year, y = Cover, color = Habitat, fill = Habitat)) +
   )
   ggsave("my_coral_plot.png", width = 10, height = 7, dpi = 300)
 ```
+
+# Enhanced Coral Plot with Loess Smoothing (4 panels)
+
 ```{r}
 
 ggplot(coral_data, aes(x = Year, y = Cover, color = Habitat, fill = Habitat)) +
@@ -231,6 +242,9 @@ ggplot(coral_data, aes(x = Year, y = Cover, color = Habitat, fill = Habitat)) +
   )
 
 ```
+
+# Combined coral plot with SE ribbons and cyclone lines (1 panel)
+
 ```{r}
 
 #| fig-width: 9
@@ -320,7 +334,7 @@ ggplot(coral_data, aes(x = Year, y = Cover, color = Habitat, fill = Habitat)) +
   )
 
 ```
-
+# Finalized coral plot with contrasting colours adn SE ribbons (4 panels)
 
 ```{r}
 #| fig-width: 9
@@ -431,100 +445,9 @@ ggplot(coral_data, aes(x = Year, y = Cover, color = Habitat, fill = Habitat)) +
     y = "Coral Cover (%)",
     caption = str_wrap("Figure 2. Percentage cover of corals (mean ± 1 SE) on four shallow sites from 1962 to 1995, based on Connell et al. (1997). *Red vertical dashed lines indicate the years of major cyclone events. Shaded bands represent standard error confidence intervals.", width = 100)
   )
+ggsave("clean_coral_plot.png", width = 10, height = 7, dpi = 300)
 
-```
-```{r}
-#| fig-width: 9
-#| fig-height: 6
 
-library(tidyverse)
-
-# Define the high-contrast, colorblind-friendly manual color palette
-habitat_colors <- c(
-  "Inner Flat"      = "#0072B2", # Strong Blue
-  "Exposed Pools"   = "#009E73", # Bluish Green
-  "Protected Crest" = "#D55E00", # Vermilion (Deep Orange-Red)
-  "Exposed Crest"   = "#CC79A7"  # Deep Reddish Purple
-)
-
-# 1. Wrangle Data & Add Simulated SE
-coral_data <- bind_rows(inner_flat, exposed_pools, protected_crest, exposed_crest) %>%
-  mutate(
-    Habitat = factor(Habitat, levels = c("Inner Flat", "Exposed Pools", 
-                                         "Protected Crest", "Exposed Crest")),
-    # Simulating Standard Error (SE) for the shaded ribbon effect
-    SE = ifelse(Cover < 10, runif(n(), 1, 3), Cover * runif(n(), 0.1, 0.2)) 
-  )
-
-# Define disturbance years
-cyclone_years <- c(1967, 1971, 1978, 1980, 1990)
-
-# Dataframe for the year labels at the bottom of the cyclone lines
-cyclone_labels <- data.frame(
-  Year = cyclone_years,
-  Cover = 98,
-  label = as.character(cyclone_years)
-)
-
-# 2. Build the Single Unified Graph with Manual Colors
-ggplot(coral_data, aes(x = Year, y = Cover, color = Habitat, fill = Habitat)) +
-  
-  # Shaded error ribbons (Mean +/- 1 SE)
-  geom_ribbon(aes(ymin = pmax(0, Cover - SE), ymax = Cover + SE), alpha = 0.2, color = NA) +
-  
-  # Cyclone vertical lines
-  geom_vline(xintercept = cyclone_years, linetype = "dashed", color = "indianred", alpha = 0.6) +
-  
-  # Year text labels at the bottom of the cyclone lines
-  geom_text(data = cyclone_labels, aes(x = Year, y = Cover, label = label), 
-            color = "black", size = 3, vjust = 1, inherit.aes = FALSE) +
-  
-  # Main data lines and points
-  geom_line(linewidth = 0.8) +
-  geom_point(size = 1.0, color = "black", shape = 21, aes(fill = Habitat), stroke = 0.6) +
-  
-  # Use manual high-contrast colors instead of viridis
-  scale_color_manual(values = habitat_colors) +
-  scale_fill_manual(values = habitat_colors) +
-  
-  scale_x_continuous(breaks = seq(1960, 1995, 5), limits = c(1960, 1995)) +
-  scale_y_continuous(breaks = seq(0, 100, 25), limits = c(-5, 100)) +
-  
-  # Apply minimal theme
-  theme_minimal(base_size = 12) +
-  
-  # Custom theme overrides
-  theme(
-    # Remove gridlines
-    panel.grid.major = element_blank(),
-    panel.grid.minor = element_blank(),
-    
-    # Force X and Y axis lines to stay visible
-    axis.line = element_line(color = "black", linewidth = 0.5),
-    axis.ticks = element_line(color = "black"),
-    
-    # Axis titles and text styling
-    axis.title.x = element_text(size = 10, face = "bold", margin = margin(t = 10)),
-    axis.title.y = element_text(size = 10, face = "bold", margin = margin(r = 10)),
-    axis.text = element_text(size = 9),
-    
-    # Legend placement and styling
-    legend.position = "right",
-    legend.title = element_text(face = "bold", size = 10),
-    legend.text = element_text(size = 9),
-    
-    plot.margin = margin(t = 10, r = 15, b = 15, l = 10),
-    plot.caption = element_text(hjust = 0, size = 9, color = "black", margin = margin(t = 15))
-  ) +
-  
-  # Labels and Caption
-  labs(
-    x = "Survey Year",
-    y = "Coral Cover (%)",
-    color = "Habitat",
-    fill = "Habitat",
-    caption = str_wrap("Figure2. Percentage cover of corals (mean ± 1 SE) across all four shallow reef habitats from 1962 to 1995, based on Connell et al. (1997). *Red dashed vertical lines indicate major cyclone events.", width = 110)
-  )
 ```
 
 

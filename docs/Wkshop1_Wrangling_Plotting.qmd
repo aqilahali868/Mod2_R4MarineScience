@@ -31,6 +31,7 @@ Cloning (Standalone) creates a local copy of the repository on your computer. Th
 ```
 
 ## Workflow
+
 On GitHub: Copy URL \> In R Studio: File \> New Project \> Version Control \> Git \> Paste URL \> Name Project \> Create Project Once Project cloned, copy files to YOUR Own Project folder and commit changes to GitHub
 
 ```{r}
@@ -61,7 +62,8 @@ objects()
 
 ```
 
-# Loading Data into R 
+# Loading Data into R
+
 CSV (Comma-Separated Values) TSV (Tab-separated Values) = with spaces \t
 Excel (Spreadsheets, Metadata formatting)
 
@@ -85,6 +87,7 @@ fisheries_annual <- read_excel(here::here("data/workshop1/fish_catch_data.xlsx")
 ```
 
 ## Data cleaning
+
 Loading excel data sheets with comments/field notes at top: end up as column headers
 
 ```{r}
@@ -107,6 +110,7 @@ mangrove_data #fixed data: now shows appropriate column headers and missing valu
 ```
 
 ## Data Frame Architecture
+
 Tibbles(tidyverse not base R) vs Legacy(Base R) Tables Functional Behaviour: #Console Output Legacy Base R data.frame - print EVERY column & row Modern Tidyverse tibble - print only first 10 rows and columns that fit on screen
 
 Vector Verification Base R - print only text names(columns), requires different function to view variables e.g., str() or class() Tidy tibble - print column names and variable vector type e.g., <chr>, <dbl>, <fct>
@@ -128,7 +132,8 @@ print(benthic_cover) #print shows vector types
                            
 ```
 
-# Wrangling Out Ecological Signals 
+# Wrangling Out Ecological Signals
+
 Using Palmer Penguins (Multi-species, morphological data, Antarctica)
 
 ```{r}
@@ -147,6 +152,7 @@ summary(penguins) #generate an exploratory summary matrix
 ```
 
 ## Foundational Grammar
+
 Slicing, Filtering, Sorting & Transforming dplyr package : easy data manipulation input dataframe as primary argument \> outputs modified tibble
 
 ```{r}
@@ -160,8 +166,7 @@ morphology_metric <- select(penguins,
 glimpse(morphology_metric)
 ```
 
-##Isolating Attribute 
-Function: select() -  targets variables vertically
+##Isolating Attribute Function: select() - targets variables vertically
 
 ```{r}
 #Retain a continuous block of attributes using the colon operator
@@ -175,7 +180,8 @@ clean_scientific_fields
 
 ```
 
-## Sifting rows 
+## Sifting rows
+
 Function: filter() - targets variables horizontally
 
 ```{r}
@@ -200,7 +206,8 @@ sub_islands
 
 ```
 
-## Ordering Sequences 
+## Ordering Sequences
+
 Function: arrange() \*alter sorting configuration ofg rows within dataframe without changing individual cell values #useful for assessing size hierarchies or chronological ordering long-term environmental observations
 
 ```{r}
@@ -219,6 +226,7 @@ stratified_morphology
 ```
 
 # Introducing the Pipe
+
 \|\> (Base R) or %\>% (Tidyverse, magrittr package)
 
 Logic of the Pipe \|\> - Without a pipe: read code "inside-out". data in middle \> mutate() \> wrap using filter() \> final wrap using select()
@@ -244,7 +252,8 @@ penguins_final <- penguins |>
 
 ```
 
-# Computing New Attributes 
+# Computing New Attributes
+
 Function: mutate() \* modify existing attribute or amend entirely new vectors to dataframe Calculating new variables based on existing raw data E.g., standard geometric conversions or compute morphological ratios
 
 ```{r}
@@ -260,10 +269,9 @@ glimpse(penguin_ratios)
 
 ```
 
-# Data Aggregation and Ecological Summarisation 
+# Data Aggregation and Ecological Summarisation
 
-Isolating and sorting individual rows / columns = data cleaning Extracting meaningful biological data e.g., morphological allometry varies by species or island group = compress observations into population summary metrics. 
-Dual-layered combination of functions: group_by() - does not alter appearance of table summarise() - calculate targeted statistical summary tibble
+Isolating and sorting individual rows / columns = data cleaning Extracting meaningful biological data e.g., morphological allometry varies by species or island group = compress observations into population summary metrics. Dual-layered combination of functions: group_by() - does not alter appearance of table summarise() - calculate targeted statistical summary tibble
 
 ```{r}
 # Grouping our active memory penguins by species
@@ -303,6 +311,7 @@ Integrating Data Grammar with Visual Diagnostics in .qmd
 # Wrangling and Plotting in Parallel
 
 # Challenge 1
+
 Visualising Body Size and Shape - Summary Table - Visualisation
 
 ```{r}
@@ -323,7 +332,7 @@ ggplot(data = penguins) +
 
 Piping Directly to Visualisation \* efficient workflow
 
-Visualising Mean Trends with Uncertainty Pipe |> or %>% grouped data directly into a plot and use geom_errorbar() to represent spread of data
+Visualising Mean Trends with Uncertainty Pipe \|\> or %\>% grouped data directly into a plot and use geom_errorbar() to represent spread of data
 
 ```{r}
 #Pipe directly from aggregation to plotting with error bars
@@ -352,6 +361,7 @@ mass_compare_plot
 ```
 
 # Challenge 2
+
 In your .qmd template, try creating a new plot. Experiment with swapping sd_mass (standard deviation) for standard error—you will need to divide your sd by the square root of n (sd / sqrt(n)). See how that changes your visual interpretation of the data uncertainty. Present the summary table alongside the associated figure and write down your thoughts on the underlying ecological story that the data are telling.
 
 ```{r}
@@ -393,7 +403,8 @@ plot(mass_compare_plot) #lower distribution of se than sd
 
 ```
 
-## TABLES 
+## Tables
+
 Universal CSV text file : collaborating outside of R - Native R Binary RDS object: preserves vector configuration for R
 
 ```{r}
@@ -405,7 +416,8 @@ saveRDS(biological_signal,here::here("output/penguin_species_mass_summary.rds"))
 
 ```
 
-## FIGURES 
+## Figures
+
 ggplot2 function: ggsave()
 
 ```{r}
