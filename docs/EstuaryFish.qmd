@@ -20,561 +20,371 @@ Task: Write a single, reproducible R script (or .qmd) that ingests this mess, cl
 
 # Introduction
 
-The aim of this analysis is to rescue and combine four messy datasets from a study of the relationship between water quality and predatory fish assemblages along the Ross River Estuary gradient.
+This report rescues, cleans, and integrates four separate datasets collected along the Ross River Estuary gradient (Townsville, North Queensland) to investigate how water quality—particularly salinity—shapes predatory fish assemblages.
 
-The workflow uses mainly **tidyverse** functions to:
+The workflow uses reproducible **tidyverse** pipelines to:
 
-1.  import and clean the fish catch data;
-2.  standardise site and species names;
-3.  join fish observations to the site metadata and taxonomic dictionary;
-4.  clean and summarise the high-frequency sonde data;
-5.  join water quality with fish observations; and
-6.  produce a publication-ready visualisation.
-
-The original data are not modified.
-
-Load packages
+1.  Ingest and combine multi-sheet catch logs (`estuary_catch_log.xlsx`);
+2.  Standardise inconsistent site and species text strings and convert common names to accepted scientific taxonomy (`species_dictionary.csv`);
+3.  Integrate spatial site metadata (`estuary_metadata.csv`) and clean high-frequency 15-minute sonde logs (`estuary_sonde_data.csv`);
+4.  Construct a complete zero-catch framework across all 4 sites, 4 species, and 30 sampling days ($n = 480$ observations); and
+5.  Generate summary tables and publication-grade figures exploring estuarine gradients and species abundance patterns.
 
 ```{r}
+#| label: setup
+# Clear workspace and load required packages
+rm(list = ls())
+
 library(tidyverse)
 library(readxl)
 library(here)
 
+# Ensure output directories exist
+dir.create(here::here("output"), showWarnings = FALSE)
 
-# Create folders for final outputs
-#dir.create("output", showWarnings = FALSE)
-#dir.create("figures", showWarnings = FALSE)
+
 ```
 
-# Import catch data
-
-The fish catch data are stored across four Excel worksheets. The worksheets are combined into one data frame using `map_dfr()`.
+# Import & Clean Catch log Data
 
 ```{r}
+
+#| label: load-catch
 catch_file <- here::here("data/workshop2/estuary_catch_log.xlsx")
 
-sheet_names <- excel_sheets(catch_file) #path must be a string
+# Inspect sheet names and combine all tabs into one data frame
+sheet_names <- excel_sheets(catch_file)
+catch_raw <- map_dfr(sheet_names, ~ read_excel(catch_file, sheet = .x))
 
-fish <- map_dfr(
-  sheet_names,
-  ~ read_excel(catch_file, sheet = .x))
+glimpse(catch_raw)
 
-fish
-```
+#| label: check-raw-levels
+catch_raw |> distinct(site)
+catch_raw |> distinct(species)
 
-## Clean the fish data
-
-The site and species names have inconsistent capitalisation, spaces and underscores. These are standardised before joining the datasets.
-
-```{r}
-fish_std <- fish |>
+#standardize variables to lowercase and remove whitespace
+#| label: clean-catch
+fish_clean <- catch_raw |>
   mutate(
-    site = str_to_lower(site),   #standardise to lowercase letters
-    site = str_squish(site),     #remove white spaces
-    site = str_replace_all(site, " ", "_"), #replaces spaces with _
-
-
-    species = str_to_lower(species),
-    species = str_squish(species),
+    site = str_to_lower(str_squish(site)),
+    site = str_replace_all(site, " ", "_"),
+    species = str_to_lower(str_squish(species)),
     species = str_replace_all(species, " ", "_"),
-    
-
-    date = as.Date(date),     #set class
-    count = as.numeric(count)) |>
-  
+    date = as.Date(date),
+    count = as.numeric(count)
+  ) |>
+  drop_na(site, date, species, count) |>
   select(site, date, species, count) |>
   arrange(site, date, species)
 
-fish_std
+# Verify cleaned levels
+fish_clean |> distinct(site)
+fish_clean |> distinct(species)
+
 ```
 
-Check for missing (NAs) observations:
+# Standardize and Join Species Dictonary
 
 ```{r}
-fish_std |>
-  filter(is.na(site) | is.na(date) | is.na(species) | is.na(count))
-```
 
-Remove incomplete fish observations:
-
-```{r}
-fish_clean <- fish_std |>
-  drop_na(site, date, species, count)
-fish_clean
-```
-
-# Import species dictionary
-
-The dictionary provides the accepted scientific name for each local common name.
-
-```{r}
-species_dictionary <- read_csv(here::here("data/workshop2/species_dictionary.csv"),
-                               show_col_types = FALSE)
-
-species_dictionary
-```
-
-Clean and Standardise the common names so they match the fish dataset.
-
-```{r}
-species_dictionary_clean <- species_dictionary |>
+#| label: join-taxonomy
+species_dict <- read_csv(here::here("data/workshop2/species_dictionary.csv"),
+                         show_col_types = FALSE) |>
   mutate(
-    common_name = str_to_lower(common_name),
-    common_name = str_squish(common_name),
-    common_name = str_replace_all(common_name, " ", "_")) |>
- 
-  select(common_name, scientific_name) |>
-  arrange(common_name)
+    common_name = str_to_lower(str_squish(common_name)),
+    common_name = str_replace_all(common_name, " ", "_")
+  ) |>
+  select(common_name, scientific_name)
 
-species_dictionary_clean
-```
-
-# Join common names to scientific names
-
-A `left_join()` keeps every fish observation and adds the corresponding scientific name.
-
-```{r}
 estuary_fish <- fish_clean |>
-  left_join(
-    species_dictionary_clean,
-    by = c("species" = "common_name")) |>
-  arrange(date, site, scientific_name)
+  left_join(species_dict, by = join_by(species == common_name))
 
-estuary_fish
+# Audit check: confirm zero unmatched species (should return 0 rows)
+estuary_fish |> filter(is.na(scientific_name))
+
 ```
 
-Check whether any common names failed to match:
+# Standardize site metadata
 
 ```{r}
-estuary_fish |>
-  filter(is.na(scientific_name)) |>
-  select(site, date, species, count)
-```
 
-# Import site metadata
-
-```{r}
-metadata <- read_csv(here::here("data/workshop2/estuary_metadata.csv"),
-                     show_col_types = FALSE)
-
-metadata
-```
-
-The site names use different combinations of spaces, underscores and capitalisation. First convert them to a consistent format.
-
-```{r}
-metadata <- metadata |>
+#| label: clean-metadata
+metadata_clean <- read_csv(here::here("data/workshop2/estuary_metadata.csv"),
+                           show_col_types = FALSE) |>
   mutate(
-    site_name = str_to_lower(site_name),
-    site_name = str_squish(site_name),
-    site_name = str_replace_all(site_name, " ", "_"))
-
-```
-
-The site name can also be separated into two components and then recombined into a consistent `site_key`. This demonstrates `separate()` and `unite()` while making the standardisation explicit.
-
-```{r}
-metadata_clean <- metadata |>
-  separate(
-    site_name,
-    into = c("site_part1", "site_part2"),
-    sep = "_",
-    extra = "merge",
-    fill = "right") |>
-  mutate(
-    site_part1 = str_squish(site_part1),
-    site_part2 = str_squish(site_part2)) |>
-  unite(
-    site,
-    site_part1,
-    site_part2,
-    sep = "_",
-    remove = FALSE) |>
-  select(
-    site,
-    lat,
-    lon,
-    zone) |>
-  arrange(lat)
+    site = str_to_lower(str_squish(site_name)),
+    site = str_replace_all(site, " ", "_"),
+    zone = factor(zone, levels = c("Upstream", "Middle", "Downstream", "Marine"))
+  ) |>
+  select(site, zone, lat, lon) |>
+  arrange(zone)
 
 metadata_clean
+
 ```
 
-# Join fish observations to the site metadata
-
-The metadata currently uses `site_key`, so create the same key in the fish data:
+# Clean and Summarize Sonde Data
 
 ```{r}
+#| label: clean-sonde
+sonde_raw <- read_csv(here::here("data/workshop2/estuary_sonde_data.csv"),
+                      show_col_types = FALSE)
 
-estuary_complete <- estuary_fish |>
-  complete(
-    site,
-    date,
-    scientific_name
-  ) |>
+sonde_daily <- sonde_raw |>
   mutate(
-    count = coalesce(count, 0))
-
-estuary_complete
-```
-
-# Import the sonde data
-
-The sonde contains high-frequency observations collected every 15 minutes.
-
-```{r}
-sonde <- read_csv(here::here("data/workshop2/estuary_sonde_data.csv"),
-                  show_col_types = FALSE)
-
-## Clean the sonde data
-
-#The timestamp is converted from day/month/year format using `dmy_hm()`.
-
-sonde_clean <- sonde |>
-  mutate(
-    site = str_to_lower(site),
-    site = str_squish(site),
+    site = str_to_lower(str_squish(site)),
     site = str_replace_all(site, " ", "_"),
-
     timestamp = dmy_hm(timestamp),
-
-    temperature = as.numeric(temperature),
-    salinity = as.numeric(salinity),
-    turbidity = as.numeric(turbidity),
-    
-    date = as.Date(timestamp)) |> #date column for joining with dialy fish survey data 
- 
-   select(
-    site,
-    date,
-    timestamp,
-    temperature,
-    salinity,
-    turbidity) |>
-  arrange(site, timestamp)
-
-sonde_clean
-```
-
-## Reshape the sonde data with `pivot_longer()`
-
-Putting the three water-quality variables into one column makes it easier to apply the same quality-control rules to all variables.
-
-```{r}
-sonde_long <- sonde_clean |>
+    date = as.Date(timestamp),
+    across(c(temperature, salinity, turbidity), as.numeric)
+  ) |>
   pivot_longer(
     cols = c(temperature, salinity, turbidity),
     names_to = "variable",
     values_to = "value"
   ) |>
-  arrange(site, timestamp, variable)
-
-sonde_long
-```
-
-## Remove invalid sensor values
-
-The turbidity data contain negative values including the `-999` missing-value code. Negative salinity values are also invalid.
-
-```{r}
-sonde_long |>
+  # Remove invalid sensor artifacts (-999 error codes, negative values, extreme outliers)
   mutate(
     value = case_when(
       variable == "turbidity" & value < 0 ~ NA_real_,
       variable == "salinity" & value < 0 ~ NA_real_,
       variable == "temperature" & (value < 0 | value > 40) ~ NA_real_,
-      TRUE ~ value)) |>
-  drop_na(value) #remove observations with missing values 
-
-```
-
-# Calculate daily water-quality values
-
-The fish data are recorded by day, so the 15-minute sonde observations are summarised to daily means.
-
-```{r}
-sonde_daily_long <- sonde_long |>
+      TRUE ~ value
+    )
+  ) |>
+  drop_na(value) |>
+  # Aggregate 15-minute readings to daily site means
   group_by(site, date, variable) |>
-  summarise(
-    daily_mean = mean(value),
-    .groups = "drop") |>
-  arrange(date, site, variable)
-
-sonde_daily_long
-```
-
-## Convert the water-quality variables back to columns
-
-`pivot_wider()` converts the long data back into one row per site and date.
-
-```{r}
-sonde_daily <- sonde_daily_long |>
+  summarise(daily_mean = mean(value, na.rm = TRUE), .groups = "drop") |>
+  # Widen back to one row per site and sampling day
   pivot_wider(
     names_from = variable,
-    values_from = daily_mean) |>
+    values_from = daily_mean
+  ) |>
   arrange(date, site)
 
-sonde_daily
+glimpse(sonde_daily)
 
 ```
 
-Rename the site column so it can be joined with the fish dataset:
-
-# Join fish and water-quality data
-
-The fish observations and daily sonde data have two common variables: `site_key` and `date`.
+# Combine to form master dataset
 
 ```{r}
-master <- estuary_complete |>
-  left_join(
-    metadata_clean, 
-    by = c("site")) |>
-  left_join(
-    sonde_daily,
-    by = c("site", "date")) |>
+
+#| label: build-master
+master <- estuary_fish |>
+  select(site, date, scientific_name, count) |>
+  complete(
+    nesting(site, date),
+    scientific_name
+  ) |>
+  mutate(
+    count = coalesce(count, 0),
+    scientific_name = as.factor(scientific_name)
+  ) |>
+  left_join(metadata_clean, by = join_by(site)) |>
+  left_join(sonde_daily, by = join_by(site, date)) |>
   arrange(date, zone, site, scientific_name)
 
-glimpse(master)
+# Verify exact dimensions (must be 480 rows) and check for any failed joins
+nrow(master)
+master |> filter(is.na(zone) | is.na(salinity) | is.na(turbidity) | is.na(temperature))
+
+# Export as CSV
+#| label: export-master
+# Save clean master dataset for downstream analysis
+write_csv(master, here::here("output/estuary_master_dataset.csv"))
 
 ```
 
-The resulting `master` dataset contains:
-
-- fish abundance;
-- common and scientific species names;
-- site coordinates;
-- estuary zone;
-- daily temperature;
-- daily salinity; and
-- daily turbidity.
-
-# Check the rescued master dataset
-
-Check the dimensions:
-
-```{r}
-dim(master)
-```
-
-Check the sites:
-
-```{r}
-master |>
-  select(site, zone, lat, lon) |>
-  distinct() |>
-  arrange(lat)
-```
-
-Check the species:
-
-```{r}
-master |>
-  select(species, scientific_name) |>
-  distinct() |>
-  arrange(scientific_name)
-```
-
-Check for missing joined values:
-
-```{r}
-master |>
-  filter(
-    is.na(scientific_name) |
-    is.na(zone) |
-    is.na(salinity) |
-    is.na(turbidity))
-```
-
-# Export the rescued dataset:
+# Check environmental gradients and species abundance patterns
 
 ```{r}
 
-write_csv(
-  master,
-  here::here("output/estuary_master_dataset.csv"))
-
-```
-
-# Prepare fish assemblage data
-
-Calculate the total abundance of each species within each estuary zone.
-
-```{r}
-fish_zone <- master |>
-  group_by(zone, scientific_name) |>
+#| label: check-env-gradients
+#| fig-cap: "Figure 1. Daily mean salinity, turbidity, and temperature across Ross River Estuary zones (mean ± SD)."
+env_summary <- master |>
+  distinct(site, date, zone, salinity, turbidity, temperature) |>
+  pivot_longer(
+    cols = c(salinity, turbidity, temperature),
+    names_to = "parameter",
+    values_to = "value"
+  ) |>
+  group_by(zone, parameter) |>
   summarise(
-    abundance = sum(count),
-    .groups = "drop") |>
-  arrange(zone, desc(abundance))
+    mean_val = mean(value, na.rm = TRUE),
+    sd_val = sd(value, na.rm = TRUE),
+    .groups = "drop"
+  )
 
-fish_zone
+ggplot(env_summary, aes(x = zone, y = mean_val)) +
+  geom_point(size = 3) +
+  geom_errorbar(aes(ymin = mean_val - sd_val, ymax = mean_val + sd_val), width = 0.2) +
+  facet_wrap(~ parameter, scales = "free_y") +
+  labs(
+    x = "Estuary Zone",
+    y = "Daily Mean (± SD)"
+  ) +
+  theme_bw(base_size = 11) +
+  theme(
+    axis.text.x = element_text(angle = 30, hjust = 1),
+    strip.background = element_rect(fill = "grey95")
+  )
 ```
 
-Calculate relative abundance within each zone:
+# Summary table
 
 ```{r}
-
-fish_zone <- fish_zone |>
-  group_by(zone) |>
-  mutate(
-    relative_abundance = abundance / sum(abundance)) |>
-  ungroup()
-
-fish_zone
-```
-
-
-# Summary Table
-
-```{r}
-
+#| label: summary-table
 summary_table <- master |>
   group_by(scientific_name, zone) |>
   summarise(
-    mean_abundance = mean(count, na.rm = TRUE),
-    se_abundance = sd(count, na.rm = TRUE) /
-      sqrt(sum(!is.na(count))),
-    mean_salinity = mean(salinity, na.rm = TRUE),
-    se_salinity = sd(salinity, na.rm = TRUE) /
-      sqrt(sum(!is.na(salinity))),
-    .groups = "drop")
+    mean_abundance = round(mean(count, na.rm = TRUE), 2),
+    se_abundance   = round(sd(count, na.rm = TRUE) / sqrt(n()), 2),
+    mean_salinity  = round(mean(salinity, na.rm = TRUE), 2),
+    se_salinity    = round(sd(salinity, na.rm = TRUE) / sqrt(n()), 2),
+    .groups = "drop"
+  )
 
-write_csv(
-  summary_table,
-  here::here("output/summary_table.csv"))
+write_csv(summary_table, here::here("output/summary_table.csv"))
+summary_table
 
 ```
 
-# Figure 
+# Figures
+
+## Predatory fish abundance across saliniy gradient at Ross River Estuary
 
 ```{r}
-# shows how the fish assemblage changes along the Ross River estuary gradient. Predatory fish assemblages across the Ross River Estuary: Relative abundance of recorded fish taxa across the estuary gradient
-
-figure <- ggplot(fish_zone, 
-                 aes(x = zone, y = relative_abundance, fill = scientific_name)) +
-  geom_col(width = 0.5, colour = "white") +
-  scale_y_continuous(
-    labels = scales::percent,
-    expand = c(0, 0)) +
+#| label: plot-salinity-gradient
+#| fig-cap: "Figure 2. Daily abundance (n day⁻¹) of four predatory fish taxa across the Ross River Estuary salinity gradient. Points show daily site observations (n = 120 per taxon) and lines show ordinary least squares linear trends with 95% confidence intervals."
+fig_salinity <- ggplot(master, aes(x = salinity, y = count, colour = scientific_name)) +
+  geom_jitter(width = 0.3, height = 0.1, size = 1.6, alpha = 0.5) +
+  geom_smooth(method = "lm", se = TRUE, linewidth = 0.9) +
+  facet_wrap(~ scientific_name, scales = "free_y") +
+  scale_colour_brewer(palette = "Dark2") +
   labs(
-    x = "Estuary zone",
-    y = "Relative abundance",
-    fill = "Fish taxon") +
+    x = "Daily Mean Salinity (ppt)",
+    y = expression("Daily Abundance (n day"^-1*")")
+  ) +
+  theme_bw(base_size = 12) +
+  theme(
+    strip.text = element_text(face = "italic", size = 11, colour = "black"),
+    strip.background = element_rect(fill = "grey95", colour = "black", linewidth = 0.5),
+    axis.title = element_text(face = "bold", size = 12),
+    panel.grid.minor = element_blank(),
+    legend.position = "none"
+  )
+
+fig_salinity
+
+#save figure as PNG
+ggsave(
+  here::here("output/ross_river_salinity_abundance.png"),
+  plot = fig_salinity,
+  width = 9,
+  height = 6,
+  dpi = 300
+)
+
+
+```
+
+## Relative fish assemblage composition across estuary
+
+```{r}
+#| label: plot-assemblage
+#| fig-cap: "Figure 3. Relative abundance (%) of predatory fish taxa across spatial zones of the Ross River Estuary."
+fish_zone <- master |>
+  group_by(zone, scientific_name) |>
+  summarise(total_abundance = sum(count), .groups = "drop") |>
+  group_by(zone) |>
+  mutate(relative_abundance = total_abundance / sum(total_abundance)) |>
+  ungroup()
+
+fig_assemblage <- ggplot(fish_zone, aes(x = zone, y = relative_abundance, fill = scientific_name)) +
+  geom_col(width = 0.55, colour = "white") +
+  scale_y_continuous(labels = scales::percent, expand = c(0, 0)) +
+  scale_fill_brewer(palette = "Dark2") +
+  labs(
+    x = "Estuary Zone",
+    y = "Relative Abundance",
+    fill = "Taxon"
+  ) +
   theme_classic(base_size = 12) +
   theme(
+    axis.title = element_text(face = "bold"),
     legend.position = "bottom",
-    axis.text.x = element_text(angle = 0, hjust = 0.5))
+    legend.text = element_text(face = "italic")
+  )
 
-figure
+fig_assemblage
 
-#Save the figure:
-ggsave(here::here("output/ross_river_fish_assemblage.png"),
-  figure,
-  width = 10,
-  height = 6,
-  dpi = 300)
-```
-
-# ePortfolio figure : Fish Abundance vs Salinity Gradient
-
-```{r}
-master <- master |>
-  mutate(
-    zone = factor(zone, levels = c("Upstream", "Middle", "Downstream", "Marine")))
-
-
-ggplot(master, aes(x = salinity, y = count, colour = scientific_name)) +
-  geom_point(size = 1.5, alpha = 0.7) +
-  geom_smooth(method = "lm", se = TRUE, linewidth = 0.8) +
-  facet_wrap(
-    ~ scientific_name,
-    scales = "free_y") +
-  scale_colour_brewer(
-    palette = "Dark2") +
-  labs(
-    title = "Fish Abundance Along the Salinity Gradient",
-    x = "Salinity",
-    y = "Fish abundance") +
-  theme_classic() +
-  theme(
-    plot.title = element_text(face = "bold", size = 16),
-    axis.title = element_text(face = "bold", size = 12),
-    strip.text = element_text(face = "italic", size = 11),
-    legend.position = "none"
-    )
-
-#Save the figure:
 ggsave(
   here::here("output/ross_river_fish_assemblage.png"),
-  figure,
-  width = 10,
-  height = 6,
+  plot = fig_assemblage,
+  width = 8,
+  height = 5,
   dpi = 300
 )
 ```
 
-# Optional environmental relationship
-
-A second visualisation can examine the relationship between fish abundance and salinity.
-
-```{r}
-ggplot(
-  master,
-  aes(x = salinity, y = count, colour = zone)) +
-  geom_point(alpha = 0.7) +
-  geom_smooth(method = "lm", se = TRUE) +
-  labs(
-    title = "Fish abundance in relation to salinity",
-    x = "Daily mean salinity",
-    y = "Fish abundance",
-    colour = "Estuary zone") +
-  theme_classic(base_size = 12)
-
-```
+## Zone-level mean abundance and SE per species
 
 ```{r}
 
-ggplot(master, aes(x = salinity, y = count)) +
-  # Raw data points with transparency to handle overlapping
-  geom_point(size = 1.5, alpha = 0.5, colour = "black") +
-  # Linear trendline with standard error shading
-  geom_smooth(method = "lm", se = TRUE, colour = "blue", linewidth = 0.8) +
-  # Facet by species, allowing the y-axis to scale independently for each taxon
-  facet_wrap(~ scientific_name, scales = "free_y") +
-  labs(
-    x = "Daily Mean Salinity",
-    y = "Fish Abundance"
-  ) +
-  # theme_bw provides a clean, framed baseline for multi-panel publication plots
-  theme_bw(base_size = 12) +
-  theme(
-    # Taxonomic conventions require scientific names to be italicized
-    strip.text = element_text(face = "italic", size = 11, colour = "black"),
-    strip.background = element_rect(fill = "white", colour = "black", linewidth = 0.5),
-    axis.title = element_text(face = "bold", size = 12, colour = "black"),
-    axis.text = element_text(colour = "black"),
-    # Remove distracting minor gridlines while keeping major ones for readability
-    panel.grid.minor = element_blank(),
-    panel.grid.major = element_line(colour = "grey90"),
-    # Ensure borders around each facet are sharp
-    panel.border = element_rect(colour = "black", fill = NA, linewidth = 0.5),
-    legend.position = "none"
+# 1. Calculate zone-level mean and standard error (SEM) per species
+fish_stats <- master |>
+  group_by(zone, scientific_name) |>
+  summarise(
+    mean_catch = mean(count, na.rm = TRUE),
+    sem_catch  = sd(count, na.rm = TRUE) / sqrt(n()),
+    .groups = "drop"
   )
 
+sp_abun <- fish_stats |>
+  ggplot(aes(x = zone, y = mean_catch, fill = scientific_name)) +
+  # Connect zone means across the spatial gradient
+  geom_line(aes(group = scientific_name)) +
+  # Overlay raw daily observations from master with horizontal jitter
+  geom_point(
+    data = master,
+    aes(x = zone, y = count),
+    position = position_jitter(width = 0.2),
+    alpha = 0.2,
+    size = 1,
+    inherit.aes = FALSE
+  ) +
+  # Plot zone means as filled diamonds (pch = 23)
+  geom_point(size = 4, pch = 23) +
+  # Add standard error bars around the zone means
+  geom_errorbar(
+    aes(ymin = mean_catch - sem_catch, ymax = mean_catch + sem_catch),
+    width = 0.2
+  ) +
+  facet_wrap(~ scientific_name, scales = "fixed") +
+  theme_minimal() +
+  theme(
+    strip.text = element_text(face = "italic", size = 10, colour = "grey20"),
+    axis.text.x = element_text(angle = 30, hjust = 1),
+    legend.position = "none"
+  ) +
+  labs(
+    x = "Spatial Zone",
+    y = expression("Abundance (n day"^-1*")")
+  )
+
+sp_abun
+
+#save figure
+ggsave(
+  here::here("output/sp_abun_zone.png"),
+  plot = sp_abun,
+  width = 9,
+  height = 6,
+  dpi = 300
+)
+
 ```
 
-# Conclusion
-
-The rescued dataset combines the original fish observations, taxonomic information, spatial metadata and daily water-quality measurements into a single reproducible dataset.
-
-The main data-management steps were:
-
-- standardising inconsistent site and species names with `mutate()`;
-- selecting and arranging relevant variables with `select()` and `arrange()`;
-- removing incomplete records with `drop_na()`;
-- separating and recombining site identifiers with `separate()` and `unite()`;
-- reshaping high-frequency water-quality measurements with `pivot_longer()` and `pivot_wider()`;
-- combining datasets with `left_join()`; and
-- summarising fish abundance and water quality with `group_by()` and `summarise()`.
-
-The final master dataset is saved as `output/estuary_master_dataset.csv`, and the publication-ready fish assemblage figure is saved in the `output/` folder.
+The predatory fish community structure shifts along the estuarine salinity gradient. Barramundi (Lates calcarifer) dominate low-salinity Upstream habitats (4.80 ± 0.31)fish per day, whereas flathead (Platycephalus spp.) peak in high-salinity Marine waters (5.67 ± 0.24 fish per day). Yellowfin bream (Acanthopagrus spp.) and mangrove jack (Lutjanus argentimaculatus) maintain relatively uniform abundances across all four zones.
