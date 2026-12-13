@@ -1,5 +1,5 @@
 ---
-title: "Workshop_EstuaryFishSurvey"
+title: "Workshop_EstuaryFish"
 format:
   html:
     theme: cosmo
@@ -33,7 +33,7 @@ The workflow uses mainly **tidyverse** functions to:
 
 The original data are not modified.
 
-# Load packages
+Load packages
 
 ```{r}
 library(tidyverse)
@@ -103,7 +103,7 @@ fish_clean <- fish_std |>
 fish_clean
 ```
 
-# Import and clean the species dictionary
+# Import species dictionary
 
 The dictionary provides the accepted scientific name for each local common name.
 
@@ -114,7 +114,7 @@ species_dictionary <- read_csv(here::here("data/workshop2/species_dictionary.csv
 species_dictionary
 ```
 
-Standardise the common names so they match the fish dataset.
+Clean and Standardise the common names so they match the fish dataset.
 
 ```{r}
 species_dictionary_clean <- species_dictionary |>
@@ -129,7 +129,7 @@ species_dictionary_clean <- species_dictionary |>
 species_dictionary_clean
 ```
 
-## Join common names to scientific names
+# Join common names to scientific names
 
 A `left_join()` keeps every fish observation and adds the corresponding scientific name.
 
@@ -151,7 +151,7 @@ estuary_fish |>
   select(site, date, species, count)
 ```
 
-# Import and clean site metadata
+# Import site metadata
 
 ```{r}
 metadata <- read_csv(here::here("data/workshop2/estuary_metadata.csv"),
@@ -218,29 +218,6 @@ estuary_complete <- estuary_fish |>
 estuary_complete
 ```
 
-Join the spatial information:
-
-```{r}
-
-#master <- estuary_complete |>
-  #left_join(
-  #  metadata,
-  #  by = "site_key") |>
-  #left_join(
-  #  sonde_daily,
-  #  by = c("site_key", "date")) |>
-  #arrange(date, zone, site_key, scientific_name)
-
-
-```
-
-Check for unmatched sites:
-
-```{r}
-#fish |>
-  #filter(is.na(zone))
-```
-
 # Import the sonde data
 
 The sonde contains high-frequency observations collected every 15 minutes.
@@ -279,7 +256,7 @@ sonde_clean <- sonde |>
 sonde_clean
 ```
 
-# Reshape the sonde data with `pivot_longer()`
+## Reshape the sonde data with `pivot_longer()`
 
 Putting the three water-quality variables into one column makes it easier to apply the same quality-control rules to all variables.
 
@@ -371,7 +348,7 @@ The resulting `master` dataset contains:
 - daily salinity; and
 - daily turbidity.
 
-# 10. Check the rescued master dataset
+# Check the rescued master dataset
 
 Check the dimensions:
 
@@ -408,7 +385,7 @@ master |>
     is.na(turbidity))
 ```
 
-Export the rescued dataset:
+# Export the rescued dataset:
 
 ```{r}
 
@@ -446,9 +423,8 @@ fish_zone <- fish_zone |>
 fish_zone
 ```
 
-# Publication-ready visualisation
 
-##Summary Table
+# Summary Table
 
 ```{r}
 
@@ -469,10 +445,11 @@ write_csv(
 
 ```
 
-##Figure
-The main figure shows how the fish assemblage changes along the Ross River estuary gradient. Predatory fish assemblages across the Ross River Estuary: Relative abundance of recorded fish taxa across the estuary gradient
+# Figure 
 
 ```{r}
+# shows how the fish assemblage changes along the Ross River estuary gradient. Predatory fish assemblages across the Ross River Estuary: Relative abundance of recorded fish taxa across the estuary gradient
+
 figure <- ggplot(fish_zone, 
                  aes(x = zone, y = relative_abundance, fill = scientific_name)) +
   geom_col(width = 0.5, colour = "white") +
@@ -498,7 +475,7 @@ ggsave(here::here("output/ross_river_fish_assemblage.png"),
   dpi = 300)
 ```
 
-ePortfolio figure : Fish Abundance vs Salinity Gradient
+# ePortfolio figure : Fish Abundance vs Salinity Gradient
 
 ```{r}
 master <- master |>
@@ -526,11 +503,7 @@ ggplot(master, aes(x = salinity, y = count, colour = scientific_name)) +
     legend.position = "none"
     )
 
-```
-
-Save the figure:
-
-```{r}
+#Save the figure:
 ggsave(
   here::here("output/ross_river_fish_assemblage.png"),
   figure,
@@ -540,7 +513,7 @@ ggsave(
 )
 ```
 
-# 13. Optional environmental relationship
+# Optional environmental relationship
 
 A second visualisation can examine the relationship between fish abundance and salinity.
 

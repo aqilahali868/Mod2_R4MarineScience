@@ -1,0 +1,152 @@
+---
+title: "Queensland_Fish"
+author: "Aqilah Ali"
+# Output Config
+format: 
+  # HTML Output
+  html:
+    theme: cosmo          # Modern Bootstrap theme with clean typography
+    highlight-style: a11y # High-contrast syntax highlighting for code
+    toc: true             # Includes a Table of Contents
+    toc-depth: 3          # Captures down to sub-subsections (e.g., 3.1.1)
+    toc-location: left    # Pins TOC to left sidebar so it doesn't block main page
+    toc-title: "Contents" # Custom title for the TOC sidebar
+    number-sections: false # Numbers sections automatically (e.g., 1, 1.1, 2)
+    code-fold: true       # Collapses code blocks by default under a dropdown
+    code-summary: "Show code" # Label text on collapsed code blocks
+    code-tools: true      # Adds global code menu (Show/Hide All Code) at top right
+    code-copy: true       # Adds a one-click copy button to code blocks
+    embed-resources: true # Bundles images/CSS into a single stand-alone HTML file
+    df-print: paged       # Formats data frames into interactive paged tables
+    fig-height: 5         # Default plot height in inches
+    fig-width: 8          # Default plot width in inches
+    #fig-responsive: true # Scales figures smoothly across screen sizes
+    smooth-scroll: true   # Enables smooth scrolling when clicking TOC links
+    
+# Code Execution Defaults across all chunks
+execute:
+  echo: true              # Display source code alongside outputs
+  eval: true              # Execute the code in the chunk
+  include: true           # Include the chunk in the final rendered document
+  warning: false          # Suppress warning messages in final rendered document
+  message: false          # Suppress package/function load messages in rendered output
+  knitr:
+    opts_chunk: 
+      comment: "#>"       # Clean output prefix for console printed output
+      dev: "cairo_pdf" 
+---
+
+Part 1: Sourcing data
+Navigate to the Queensland Fisheries QFISH Portal.
+Explore the available interactive data tabs (for example, the Shark Control Program database or the Commercial Catch Logbooks).
+Configure a query that incorporates catch abundance data distributed over both space (e.g., regional management zones) and time (calendar years) for specific species groups.
+Export the dataset as a raw .csv table and securely move it into the data/ subdirectory of your local project environment.
+
+
+Part 2: Independent Wrangling & Communication
+Create a new Quarto document and build an independent data pipeline that performs the following steps:
+
+# 1. Data loading and wrangling
+Government data tables frequently export with complex metadata headers, unformatted text strings, and trailing summary rows. Use your growing data wrangling skills to tidy the data into usable format.
+
+
+```{r}
+library(tidyverse)
+library(here)
+```
+
+
+```{r}
+#Loading datasets
+qfish <- read_csv(here::here("data/qld_fisheries/qldfish.csv"))
+str(qfish)
+summary(qfish)
+
+species <- read_csv(here::here("data/qld_fisheries/qldfish_sp.csv"))
+str(species)
+summary(species)
+
+#no NAs 
+#Fishery column in common
+```
+
+Check Strings 
+```{r}
+qfish |> distinct(Fishery)
+
+species |> distinct(Fishery) 
+
+#no discrepancies in names
+
+```
+
+Check distribution 
+```{r}
+
+plot(species$Catch_Kg ~ species$Year)
+plot(qfish$Catch_Kg ~ qfish$Year)
+
+```
+
+Combining datasets
+Merge using all common identifiers to prevent data multiplication
+```{r}
+# larger species dataset on the left to preserve all 21,313 rows
+combined_qld <- left_join(
+  x = species, 
+  y = qfish, 
+  by = c("YearType", "Fishery", "Region", "Year"),
+  suffix = c("_species", "_total")) # Renames identical columns (e.g., Catch_Kg)
+
+summary(combined_qld)
+```
+
+
+# 2. Ecological Aggregation
+Group and summarise the catch timelines to expose an underlying trend or answer a specific management question 
+(e.g., tracking the long-term temporal shifts in catch rates across different regions or understanding by-catch).
+Summarise catch_kg -> mean catch_kg (y) for each fishery and plot across years (x), 
+Sumarise catch_kg per species across years
+Potentially plot a boxplot with error bars
+
+```{r}
+
+
+
+```
+
+
+# 3. Visual Layout
+Build a highly polished line or scatter time-series. 
+Ensure all variable names are written out fully, legends are clean, and a custom ggplot2 theme is implemented.
+
+
+```{r}
+
+catch_year <- combined_qld |> 
+  group_by(Fishery, Year) |>
+  summarise(
+    mean_catch = mean(Catch_Kg_species, na.rm = TRUE), 
+    sd_catch = sd(Catch_Kg_species, na.rm = TRUE), 
+    n = n(),
+    .groups = "drop") |>
+ggplot(aes(x = Year, y = mean_catch, colour = Fishery))+
+  geom_line()+
+  geom_errorbar(aes(ymin = mean_catch - sd_catch, 
+                    ymax = mean_catch + sd_catch), 
+                width = 0.2)+
+  labs( 
+       x = "Mean Catch (kg)",
+       y = "Year)")+
+  theme_minimal()
+
+catch_year
+
+```
+
+
+Part 3: Report writing
+In your Quarto file, add clear Markdown paragraph blocks that contextualise your plot. Frame this document as a professional briefing note intended for fisheries managers or a regional community advisory group.
+
+Render your file to an HTML report and push the update to your GitHub portfolio. In your ePortfolio, your report should contain details of the wrangling steps, where you got the data, and the analysis you developed (follow good coding style!) . Finally, include your plot together with a detailed caption of what your plot shows. Your final ePortfolio should be suitable for sharing with a colleague or the public, so that they can understand the dataset you have presented to them.
+
